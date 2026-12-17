@@ -1,0 +1,7 @@
+.next*
+.local/
+qa-marketplace/
+.taste-skill/
+node_modules/
+.env*
+*.tsbuildinfo
