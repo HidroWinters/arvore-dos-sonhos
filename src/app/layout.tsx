@@ -6,6 +6,7 @@ import {ShopProvider} from '@/components/shop/ShopState';
 import {Navigation} from '@/components/shop/Navigation';
 import {Brand} from '@/components/shop/Brand';
 import {Pixel} from '@/components/shop/Pixel';
+import {metaPixelId} from '@/lib/shop/campaign';
 import {brand} from '@/lib/shop/brand';
 import {supportLinks} from '@/lib/shop/support';
 import {pilotOnly,saleMode} from '@/lib/shop/commercial';
@@ -49,7 +50,7 @@ export default async function Layout({children}:{children:React.ReactNode}) {
         </div>
       </footer>
     </ShopProvider>
-    {saleMode()==='live'&&<Pixel/>}
+    {saleMode()==='live'&&<Pixel id={metaPixelId}/>}
   </body></html>;
 }
 

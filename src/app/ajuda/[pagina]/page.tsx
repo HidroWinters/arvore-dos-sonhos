@@ -46,7 +46,7 @@ export default async function Page({params}: Props) {
 }
 
 function CommercialHelp({page,seller,emailEnabled}:{page:string;seller:ReturnType<typeof sellerInfo>;emailEnabled:boolean}) {
-  if(page==='privacidade') return <><p>Usamos os dados de contato e endereço, incluindo o CEP, para processar e entregar o pedido e enviar atualizações. O Pix é processado pela TichuPay.</p>{seller&&<p className="commerce-policy">{seller.privacy}</p>}</>;
+  if(page==='privacidade') return <><p>Usamos os dados de contato e endereço, incluindo o CEP, para processar e entregar o pedido e enviar atualizações. O Pix é processado pela TichuPay.</p><p>Usamos o pixel da Meta, que grava cookies no navegador, para medir visitas e compras vindas dos nossos anúncios.</p>{seller&&<p className="commerce-policy">{seller.privacy}</p>}</>;
   if(page==='trocas-e-devolucoes') return <>
     {seller?<p className="commerce-policy">{seller.returns}</p>:<p>Para solicitar uma troca ou devolução, tenha em mãos o número do pedido e o e-mail usado na compra.</p>}
     <Link className="shop-text-link" href="/ajuda/contato">Ver canais de atendimento</Link>

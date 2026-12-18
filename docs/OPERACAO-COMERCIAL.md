@@ -14,6 +14,28 @@ on conflict do nothing;
 
 Use a URL, a chave pública e a chave `service_role` do Supabase nas variáveis da Netlify. O painel abre em `/admin/pedidos`.
 
+## Atualizar o site que já está no ar
+
+Este é um projeto Next.js. Arrastar o ZIP ou a pasta para a tela da Netlify não funciona, porque o site precisa ser compilado. As variáveis já cadastradas na Netlify continuam valendo.
+
+1. Guarde uma cópia da pasta do código que está no ar.
+2. Baixe o ZIP, extraia em um caminho curto, como `C:\loja`, e abra o terminal na pasta do `package.json`.
+3. Com Node.js 24, rode um comando por vez:
+
+```powershell
+npm ci
+npx netlify-cli login
+npx netlify-cli link
+npx netlify-cli deploy --context deploy-preview
+npx netlify-cli deploy --prod --context production
+```
+
+Em `link`, escolha o site que já existe. O quarto comando gera um endereço de teste: confira as páginas antes de rodar o último. Nesse endereço o checkout pode aparecer fechado, porque as variáveis de produção não valem ali. Se o site estiver ligado ao GitHub na Netlify, basta juntar as mudanças na `main`.
+
+Se algo sair errado, abra **Deploys** na Netlify, escolha a publicação anterior e clique em **Publish deploy**.
+
+O pixel da Meta já está no código, em `metaPixelId`, em `src/lib/shop/campaign.ts`. Ele só funciona com `ARVORE_COMMERCE_MODE=live`.
+
 ## Netlify Free
 
 O plano gratuito da Netlify permite o piloto comercial e pausa o site se a cota mensal acabar. Acompanhe o consumo no painel da Netlify antes de iniciar campanhas. [Uso comercial](https://www.netlify.com/platform/) · [Cotas da Netlify](https://www.netlify.com/pricing/)

@@ -9,3 +9,4 @@ export function campaignLimitInstruction(amount: string, canAdjustShipping = fal
     ? `Reduza pelo menos ${amount} nos itens ou no frete para continuar.`
     : `Remova pelo menos ${amount} em produtos para continuar.`;
 }
+export const metaPixelId = '1098820129200084';
