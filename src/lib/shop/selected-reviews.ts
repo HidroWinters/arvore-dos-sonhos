@@ -19,11 +19,7 @@ const selectedIds = [
   '2591405494','3267989589','3213451913','2538948131','2412840187',
 ];
 
-const givenNames=['Ana Luísa','João Pedro','Maria Clara','Pedro Henrique','Laura Beatriz','Lucas Gabriel','Clara Sofia','Rafael Augusto','Mariana Vitória','Carolina Elisa'];
-const surnames=['Alves','Duarte','Mendes','Teixeira','Ribeiro','Sampaio','Azevedo','Rocha','Ferreira','Nogueira'];
-const pseudonyms=new Map(selectedIds.map((id,index)=>[
-  id,givenNames[index%givenNames.length]+' '+surnames[Math.floor(index/givenNames.length)%surnames.length],
-]));
+const selected=new Set(selectedIds);
 
 // Buyer photos from the existing, cleared catalog. Preserve the full image and its pairing.
 const photoReviews = new Set([
@@ -36,20 +32,17 @@ const photoReviews = new Set([
 ]);
 
 export type PublicReview = Pick<ProductReview,'id'|'text'|'rating'|'date'|'familyReference'> & {
-  pseudonym:string;
   photos:Pick<ProductPhoto,'thumbnail'|'detail'|'alt'>[];
 };
 export type ReviewEntry = PublicReview & {productSlug:string};
-export const reviewDisclosure='Relatos de compras em anúncios dos fornecedores. Os nomes são ilustrativos. Os textos e as notas são originais.';
-export const reviewOrigin='Avaliações de compras em anúncios de fornecedores · nomes ilustrativos.';
-type ArchivedReview=Omit<PublicReview,'pseudonym'>;
-const source:Partial<Record<string,{reviews?:ArchivedReview[];rating?:{count:number};summary?:string}>> = feedback;
+export const reviewDisclosure='Avaliações originais de anúncios dos nossos fornecedores, destas peças ou de modelos da mesma linha.';
+export const reviewOrigin='Avaliações originais de anúncios dos nossos fornecedores, destas peças ou de modelos da mesma linha.';
+const source:Partial<Record<string,{reviews?:PublicReview[];rating?:{count:number};summary?:string}>> = feedback;
 
 export function selectedReviewsFor(sku:string):PublicReview[] {
   return (source[sku]?.reviews??[]).flatMap(review=>{
-    const pseudonym=pseudonyms.get(review.id);
-    if(!pseudonym||!review.text)return [];
-    return [{pseudonym,id:review.id,text:review.text,rating:review.rating,date:review.date,familyReference:review.familyReference,
+    if(!selected.has(review.id)||!review.text)return [];
+    return [{id:review.id,text:review.text,rating:review.rating,date:review.date,familyReference:review.familyReference,
       photos:photoReviews.has(review.id)?review.photos.map(({thumbnail,detail,alt})=>({thumbnail,detail,alt})):[]}];
   });
 }

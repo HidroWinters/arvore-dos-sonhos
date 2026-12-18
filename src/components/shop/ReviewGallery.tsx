@@ -16,7 +16,7 @@ export function ReviewGallery({entries,home=false,headingLevel=home?3:2}:{
     <ul className="buyer-review-grid">
       {entries.map(review=><li key={review.productSlug+':'+review.id} className="review-panel">
         <div className="review-byline">
-          <Name>{review.pseudonym}</Name>
+          <Name>{review.photos.length?'Comprador, com foto':'Comprador'}</Name>
           {review.rating!==undefined&&<span className="review-score" aria-label={`Nota ${review.rating} de 5`}>
             <Star size={15} weight="fill" aria-hidden="true"/> {review.rating}/5
           </span>}

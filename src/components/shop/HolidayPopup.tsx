@@ -40,7 +40,7 @@ export function HolidayPopup({offers,phase:initial,home=false,direct=false}:{
   if(!offers.length||phase==='off')return null;
   const highestTotal=Math.max(...offers.map(offer=>offer.price));
   const allFreeExpress=offers.every(offer=>kitHasFreeExpress(offer.price));
-  const {headline,condition}=deliveryCampaignCopy(phase,highestTotal,allFreeExpress);
+  const {headline,condition}=deliveryCampaignCopy(phase,allFreeExpress);
   const expressDays=deliveryMethods.express.days;
   const expressNote=phase!=='express'&&(allFreeExpress?`Entrega expressa em até ${expressDays} dias corridos após o Pix.`:
     canUseExpress(highestTotal)&&`Expresso em até ${expressDays} dias corridos por R$ 15,00.`);

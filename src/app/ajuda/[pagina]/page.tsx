@@ -72,7 +72,7 @@ function CommercialHelp({page,seller,emailEnabled}:{page:string;seller:ReturnTyp
         :'Guarde o link para acompanhar o envio na loja.'}</p></details>
       <details><summary>Como o kit é entregue?</summary><p>As peças do kit chegam juntas. Use o link de acompanhamento para consultar a entrega.</p></details>
     </>}
-    <section><h2>{shippingPromise}</h2><p>{purchasePromise} com o frete padrão. O expresso entrega em até {deliveryMethods.express.days} dias corridos após o Pix e custa R$ 15,00. Nos kits prontos de mais de R$ 85 até R$ 100, o expresso é grátis. A revisão mostra as opções disponíveis, a data-limite e o total.</p></section>
+    <section><h2>{shippingPromise}</h2><p>{purchasePromise} com o frete padrão. O expresso entrega em até {deliveryMethods.express.days} dias corridos após o Pix e custa R$ 15,00. Para Pix confirmado em 20 ou 21/12, a entrega expressa é grátis em todos os pedidos. Nos kits prontos de mais de R$ 85 até R$ 100, o expresso é grátis. A revisão mostra as opções disponíveis, a data-limite e o total.</p></section>
     <Link className="shop-text-link" href="/ajuda/rastrear-pedido">Acompanhar pedido</Link>
   </>;
 }

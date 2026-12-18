@@ -4,18 +4,20 @@ import {useEffect,useEffectEvent,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {ArrowRight,Copy} from '@phosphor-icons/react';
 import {coverPhoto,money,subtotal,variantBySku} from '@/lib/shop/catalog';
-import {campaignLimitLabel,campaignOrderLimit,campaignTitle} from '@/lib/shop/campaign';
+import {campaignOrderLimit} from '@/lib/shop/campaign';
 import {hasFreeExpressKit,holidayGroup,holidayOffers} from '@/lib/shop/promotions';
 import {dateLabel,states,uuidPattern,type Buyer,type DeliveryMethod,type Line,type Payment,type Review} from '@/lib/shop/commercial';
-import {deliveryMethods,kitHasFreeExpress} from '@/lib/shop/delivery-window';
+import {deliveryMethods,deliveryPhase,kitHasFreeExpress} from '@/lib/shop/delivery-window';
 import {formatCep,validCep} from '@/lib/shop/shipping';
 import {checkDeliveryAddress,type AddressIssue} from '@/lib/shop/delivery-address';
+import {readyTreeImage} from '@/lib/shop/ready-trees';
 import {bagLines,hasBagIssues,useShop} from './ShopState';
+import {trackPixel} from './Pixel';
 import {canUseExpress,CommerceRequestError,DeliveryEstimate,OrderLimitNotice,commerceRequest,rememberCep,rememberedCep,submitForm} from './CommerceClient';
 
 type Result={payment?:Payment;review?:Review;changed?:boolean;message?:string};
 const labels={creating:'Preparando seu Pix',pending:'Aguardando pagamento',expired:'Pix vencido',cancelled:'Pix cancelado',paid:'Pagamento confirmado',review:'Pagamento em análise'};
-export type CheckoutSelection={key:string;name:string;lines:Line[];total:number;href:string;kit?:string};
+export type CheckoutSelection={key:string;name:string;lines:Line[];total:number;href:string;kit?:string;pair?:string};
 
 export function CommercialCheckout({preview,accepting,emailEnabled,selection,eligibleHolidayKits}:{
   preview:boolean;accepting:boolean;emailEnabled:boolean;selection?:CheckoutSelection;eligibleHolidayKits:string[];
@@ -41,6 +43,7 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
   const cepField=useRef<HTMLInputElement>(null);
   const ufField=useRef<HTMLSelectElement>(null);
   const pixField=useRef<HTMLInputElement>(null);
+  const cepLookup=useRef<AbortController>(null);
   const bagAtReview=useRef('');
   const hasCleared=useRef(false);
   const sessionSuffix=selection?':'+selection.key:'';
@@ -56,7 +59,7 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
   });
   const discount=holidayOffers(lines,promoKits).reduce((sum,item)=>sum+item.cents,0);
   const orderTotal=selection?.total??(subtotal(bag)-discount);
-  const freeExpress=selection?Boolean(selection.kit)&&kitHasFreeExpress(orderTotal):hasFreeExpressKit(lines,promoKits);
+  const freeExpress=selection?.pair?deliveryPhase()==='express':selection?Boolean(selection.kit)&&kitHasFreeExpress(orderTotal):hasFreeExpressKit(lines,promoKits);
   const excess=Math.max(0,orderTotal-campaignOrderLimit);
   const addon=review?.addon?variantBySku.get(review.addon.sku):undefined;
   const addonPhoto=addon?coverPhoto(addon.variant):undefined;
@@ -65,6 +68,7 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
   const returnLabel=selection?(selection.kit?'kit':'produto'):'sacola';
   const confirmed=payment?.state==='paid';
   const needsDelivery=confirmed&&payment.needsDelivery===true;
+  const needsAddress=review?.campaign===true;
   const step=review||!payment?0:confirmed?2:1;
   const trackingPath=confirmed&&payment.code?'/ajuda/rastrear-pedido#'+payment.code:'';
   const choosing=!payment&&!review&&!accepting&&!restoreFailed;
@@ -109,9 +113,9 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
   },[ready,restoring,restoreFailed,step,needsDelivery]);
 
   useEffect(()=>{
-    if(!needsDelivery||!addressIssue) return;
+    if(!addressIssue) return;
     (addressIssue.field==='cep'?cepField.current:ufField.current)?.focus();
-  },[addressIssue,needsDelivery]);
+  },[addressIssue]);
 
   useEffect(()=>{
     if(!payment||!['pending','creating'].includes(payment.state)||!access) return;
@@ -137,6 +141,9 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
     };
   },[access,payment?.state,payment?.expires]);
 
+  useEffect(()=>{if(review?.generation===1)trackPixel('InitiateCheckout',selection?.key??'sacola',orderTotal,true)},[review?.generation]);
+  useEffect(()=>{if(payment?.state==='paid')trackPixel('Purchase',payment.reference,payment.total,true)},[payment?.state]);
+
   useEffect(()=>{
     if(selection||payment?.state!=='paid'||!ready||hasCleared.current||!bagAtReview.current) return;
     hasCleared.current=true;
@@ -148,7 +155,7 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
     lock.current=true;setBusy(true);setMessage('');
     try {
       const result=await commerceRequest<Result>(action==='delivery'?{action,access,...updates}:
-        {action,flow:'delivery-after-pix',access,lines,kit:selection?.kit,promoKits,addon:addonSku,deliveryMethod,...updates});
+        {action,flow:'delivery-before-pix',access,lines,kit:selection?.kit,pair:selection?.pair,promoKits,addon:addonSku,deliveryMethod,...updates});
       if(result.review) {
         setReview(result.review);
         setDeliveryMethod(result.review.delivery.method);
@@ -171,6 +178,24 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
     finally {lock.current=false;setBusy(false)}
   }
 
+  function changeCep(value:string) {
+    const digits=value.replace(/\D/g,'').slice(0,8);
+    setCep(digits);setAddressIssue(null);
+    cepLookup.current?.abort();
+    const form=cepField.current?.form;
+    if(digits.length!==8||!form)return;
+    const lookup=cepLookup.current=new AbortController();
+    // Optional convenience: when the lookup fails the buyer simply types the address.
+    fetch('https://viacep.com.br/ws/'+digits+'/json/',{signal:AbortSignal.any([lookup.signal,AbortSignal.timeout(4000)])})
+      .then(response=>response.json()).then((found:{erro?:unknown;uf?:string;localidade?:string;bairro?:string;logradouro?:string})=>{
+        if(found.erro||lookup.signal.aborted)return;
+        for(const [name,text] of [['uf',found.uf],['city',found.localidade],['district',found.bairro],['street',found.logradouro]] as const) {
+          const input=form.elements.namedItem(name);
+          if(text&&(input instanceof HTMLInputElement||input instanceof HTMLSelectElement))input.value=text;
+        }
+      }).catch(()=>{});
+  }
+
   function saveAddress(event:FormEvent<HTMLFormElement>) {
     if(!needsDelivery) return;
     const form=submitForm(event);
@@ -183,13 +208,23 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
     void send('delivery',{buyer:next});
   }
 
-  function startPayment() {
+  function startPayment(event:FormEvent<HTMLFormElement>) {
+    const form=submitForm(event);
     if(!review) return;
+    let buyer:Buyer|undefined;
+    if(needsAddress) {
+      buyer={...form,cep:validCep(cep)??cep} as Buyer;
+      const issue=checkDeliveryAddress(cep,form.uf);
+      setAddressIssue(issue);setMessage('');
+      if(issue)return;
+      rememberCep(buyer.cep);
+    }
     try {
       sessionStorage.setItem(storage,access);
       if(bagAtReview.current) sessionStorage.setItem(snapshotStorage,bagAtReview.current);
     } catch {setMessage('Permita o armazenamento de sessão para acompanhar o Pix.');return}
-    void send('pay',{token:review.token,generation:review.generation});
+    trackPixel('AddPaymentInfo',selection?.key??'sacola',review.total);
+    void send('pay',{token:review.token,generation:review.generation,buyer});
   }
 
   function nextOrder() {
@@ -223,9 +258,49 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
     }
   }
 
+  const addressFields=<>
+    <fieldset className="commerce-address-group">
+      <legend>Contato</legend>
+      <div className="commerce-fields commerce-contact-fields">
+        <label className="shop-field">Nome completo<input name="name" autoComplete="name" maxLength={120} required/></label>
+        <label className="shop-field">{emailEnabled?'E-mail para confirmação e rastreio':'E-mail de contato'}<input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
+      </div>
+    </fieldset>
+    <fieldset className="commerce-address-group">
+      <legend>Endereço de entrega</legend>
+      <div className="commerce-fields commerce-fields-cep">
+        <div>
+          <label className="shop-field">CEP<input ref={cepField} name="cep" value={formatCep(cep)}
+            onChange={event=>{changeCep(event.target.value)}}
+            inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" aria-invalid={addressIssue?.field==='cep'||undefined}
+            aria-describedby={addressIssue?.field==='cep'?'checkout-cep-error':undefined} required/></label>
+          {addressIssue?.field==='cep'&&<p id="checkout-cep-error" role="alert" className="commerce-error commerce-field-error">{addressIssue.message}</p>}
+        </div>
+        <div>
+        <label className="shop-field">Estado<select ref={ufField} name="uf" defaultValue=""
+          autoComplete="address-level1" aria-label="Estado" aria-invalid={addressIssue?.field==='uf'||undefined}
+          aria-describedby={addressIssue?.field==='uf'?'checkout-uf-error':undefined}
+          onChange={()=>setAddressIssue(null)} required>
+          <option value="">Selecione</option>{states.map(uf=><option key={uf}>{uf}</option>)}
+        </select></label>
+        {addressIssue?.field==='uf'&&<p id="checkout-uf-error" role="alert" className="commerce-error commerce-field-error">{addressIssue.message}</p>}
+        </div>
+      </div>
+      <div className="commerce-fields commerce-fields-street">
+        <label className="shop-field">Rua<input name="street" autoComplete="address-line1" maxLength={160} required/></label>
+        <label className="shop-field">Número<input name="number" maxLength={25} inputMode="text" required/></label>
+      </div>
+      <div className="commerce-fields commerce-fields-address">
+        <label className="shop-field">Bairro<input name="district" autoComplete="address-level3" maxLength={100} required/></label>
+        <label className="shop-field">Cidade<input name="city" autoComplete="address-level2" maxLength={100} required/></label>
+      </div>
+      <label className="shop-field"><span>Complemento <span className="commerce-optional">(opcional)</span></span><input name="complement" autoComplete="address-line2" maxLength={100}/></label>
+    </fieldset>
+  </>;
+
   return <section className="shop-wrap shop-page shop-checkout">
     <div className="shop-page-heading">
-      <h1 ref={focus} tabIndex={-1}>{restoreFailed?'Recupere seu pedido':choosing?'Sua seleção':step===0?'Revise seu pedido':step===1?'Pague com Pix':needsDelivery?'Dados de envio':'Seu pedido está confirmado'}</h1>
+      <h1 ref={focus} tabIndex={-1}>{restoreFailed?'Recupere seu pedido':choosing?'Sua seleção':step===0?'Para onde enviamos?':step===1?'Pague com Pix':needsDelivery?'Dados de envio':'Seu pedido está confirmado'}</h1>
     </div>
     {!ready||restoring?<p role="status">Carregando seu pedido…</p>:restoreFailed?
       <div className="shop-checkout-card commerce-checkout">
@@ -236,7 +311,7 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
         <Link className="shop-btn" href={returnHref}>{selection?'Ver o '+returnLabel:'Ver minha sacola'} <ArrowRight size={18}/></Link>
       </div>:
       <div className="shop-checkout-card commerce-checkout">
-        <ol className="shop-steps" aria-label="Etapas da compra">{['Revisão','Pix','Dados de envio'].map((label,index)=><li key={label} aria-current={step===index?'step':undefined}>{label}</li>)}</ol>
+        <ol className="shop-steps" aria-label="Etapas da compra">{['Entrega','Pix','Confirmação'].map((label,index)=><li key={label} aria-current={step===index?'step':undefined}>{label}</li>)}</ol>
         {!review&&!payment&&(excess>0?<div className="commerce-limit-actions">
           <OrderLimitNotice total={orderTotal}/>
           <Link className="shop-btn" href={returnHref}>{selection?'Voltar ao '+returnLabel:'Voltar à sacola'}</Link>
@@ -253,51 +328,14 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
             <p>Pedido {payment.reference} · <strong>{money(payment.total)}</strong>. Informe o endereço para receber seu pedido.</p>
             <DeliveryEstimate delivery={payment.delivery} paid/>
             <form className="commerce-address" onSubmit={saveAddress}>
-              <fieldset className="commerce-address-group">
-                <legend>Contato</legend>
-                <div className="commerce-fields commerce-contact-fields">
-                  <label className="shop-field">Nome completo<input name="name" autoComplete="name" maxLength={120} required/></label>
-                  <label className="shop-field">{emailEnabled?'E-mail para confirmação e rastreio':'E-mail de contato'}<input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
-                </div>
-              </fieldset>
-              <fieldset className="commerce-address-group">
-                <legend>Endereço de entrega</legend>
-                <div className="commerce-fields commerce-fields-cep">
-                  <div>
-                    <label className="shop-field">CEP<input ref={cepField} name="cep" value={formatCep(cep)}
-                      onChange={event=>{setCep(event.target.value.replace(/\D/g,'').slice(0,8));setAddressIssue(null)}}
-                      inputMode="numeric" autoComplete="postal-code" placeholder="00000-000" aria-invalid={addressIssue?.field==='cep'||undefined}
-                      aria-describedby={addressIssue?.field==='cep'?'checkout-cep-error':undefined} required/></label>
-                    {addressIssue?.field==='cep'&&<p id="checkout-cep-error" role="alert" className="commerce-error commerce-field-error">{addressIssue.message}</p>}
-                  </div>
-                  <div>
-                  <label className="shop-field">Estado<select ref={ufField} name="uf" defaultValue=""
-                    autoComplete="address-level1" aria-label="Estado" aria-invalid={addressIssue?.field==='uf'||undefined}
-                    aria-describedby={addressIssue?.field==='uf'?'checkout-uf-error':undefined}
-                    onChange={()=>setAddressIssue(null)} required>
-                    <option value="">Selecione</option>{states.map(uf=><option key={uf}>{uf}</option>)}
-                  </select></label>
-                  {addressIssue?.field==='uf'&&<p id="checkout-uf-error" role="alert" className="commerce-error commerce-field-error">{addressIssue.message}</p>}
-                  </div>
-                </div>
-                <div className="commerce-fields commerce-fields-street">
-                  <label className="shop-field">Rua<input name="street" autoComplete="address-line1" maxLength={160} required/></label>
-                  <label className="shop-field">Número<input name="number" maxLength={25} required/></label>
-                </div>
-                <div className="commerce-fields commerce-fields-address">
-                  <label className="shop-field">Bairro<input name="district" autoComplete="address-level3" maxLength={100} required/></label>
-                  <label className="shop-field">Cidade<input name="city" autoComplete="address-level2" maxLength={100} required/></label>
-                </div>
-                <label className="shop-field"><span>Complemento <span className="commerce-optional">(opcional)</span></span><input name="complement" autoComplete="address-line2" maxLength={100}/></label>
-              </fieldset>
+              {addressFields}
               <button className="shop-btn commerce-pay-action" disabled={busy||!access}>Salvar endereço <ArrowRight size={18}/></button>
               <p className="commerce-form-support"><Link className="shop-text-link" href="/ajuda/privacidade">Como usamos seus dados</Link></p>
             </form>
           </>}
-        {review&&<>
-          <div className="commerce-order-strip"><div><strong>{orderName}</strong><small>{deliveryMethods[review.delivery.method].label} · pagamento por Pix</small></div>
+        {review&&<form className="commerce-address" onSubmit={startPayment}>
+          <div className="commerce-order-strip">{selection?.kit&&<div className="commerce-order-photos">{[selection.kit,selection.pair].map((slug,index)=>slug&&<img key={index} src={readyTreeImage(slug,'card','decorated')} width={64} height={80} alt=""/>)}</div>}<div><strong>{orderName}</strong><small>{deliveryMethods[review.delivery.method].label} · pagamento por Pix</small></div>
             <strong className="commerce-order-price">{money(review.total)}</strong></div>
-          {review.campaign&&<p className="commerce-campaign-note"><strong>{campaignTitle}</strong><br/>{campaignLimitLabel}</p>}
           {review.deliveryOptions.length>1&&<fieldset className="commerce-delivery-options" disabled={busy}>
             <legend>Como você quer receber?</legend>
             {review.deliveryOptions.map(option=><label key={option.method}>
@@ -307,8 +345,9 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
               <strong>{option.shippingCents?money(option.shippingCents):'Grátis'}</strong>
             </label>)}
           </fieldset>}
-          <DeliveryEstimate delivery={review.delivery} addressAfterPix/>
-          <details className="commerce-review-items" open={review.items.length<=3}>
+          <DeliveryEstimate delivery={review.delivery}/>
+          {needsAddress&&addressFields}
+          <details className="commerce-review-items">
             <summary>Itens do pedido <span>· {reviewPackages} {reviewPackages===1?'embalagem':'embalagens'}</span></summary>
             <ul className="shop-review-lines">{review.items.map(item=>{
               const pieces=item.units*item.quantity;
@@ -329,18 +368,19 @@ export function CommercialCheckout({preview,accepting,emailEnabled,selection,eli
             {review.discount>0&&<div className="holiday-discount"><dt>Desconto extra nos kits</dt><dd>− {money(review.discount)}</dd></div>}
             <div><dt>{deliveryMethods[review.delivery.method].label}</dt><dd>{money(review.delivery.shippingCents)}</dd></div><div><dt>Total</dt><dd>{money(review.total)}</dd></div></dl>
           <div className="commerce-review-action">
-            <p>Você informa os dados de envio após a confirmação do Pix.</p>
-            <button className="shop-btn commerce-pay-action" disabled={busy} onClick={startPayment}>Gerar Pix <span>{money(review.total)}</span><ArrowRight size={18}/></button>
+            <button className="shop-btn commerce-pay-action" disabled={busy}>Ir para o Pix <span>{money(review.total)}</span><ArrowRight size={18}/></button>
           </div>
-        </>}
+          <p className="commerce-form-support">Devolução sem custo em até 7 dias depois de receber. <Link href="/ajuda/trocas-e-devolucoes" target="_blank">Trocas e devoluções</Link> · <Link href="/ajuda/contato" target="_blank">Quem vende e contato</Link> · <Link href="/ajuda/privacidade" target="_blank">Privacidade</Link></p>
+        </form>}
         {payment&&!review&&!needsDelivery&&<>
           <h2>{labels[payment.state]}</h2>
           <p>Pedido {payment.reference} · <strong>{money(payment.total)}</strong></p>
           <DeliveryEstimate delivery={payment.delivery} paid/>
           {payment.state==='pending'&&!gatewayExpired&&<>
-            <p className="commerce-return-note"><strong>Depois de pagar, volte a esta mesma aba.</strong> Assim que o Pix for confirmado, você pode informar o endereço de envio.</p>
+            <p className="commerce-return-note">{payment.addressSaved?<><strong>Endereço salvo.</strong> Depois de pagar, volte a esta aba para ver a confirmação e o link de acompanhamento.</>:<><strong>Depois de pagar, volte a esta mesma aba.</strong> Assim que o Pix for confirmado, você pode informar o endereço de envio.</>}</p>
             <div className="commerce-pix-options">
               <div className="commerce-pix-instructions">
+                {!preview&&<p>O Pix é processado pela TichuPay. No app do banco, confira se o valor é <strong>{money(payment.total)}</strong> antes de confirmar.</p>}
                 {payment.expires&&<p>Pix válido até {new Date(payment.expires).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} (Brasília).</p>}
                 {payment.pix&&<>
                   <p>{preview?'Use a simulação para testar a confirmação.':'Copie o Pix ou escaneie o QR Code no app do seu banco.'}</p>

@@ -242,7 +242,7 @@ export function CommercialAdmin({signedIn,preview}:{signedIn:boolean;preview:boo
           {settings.readiness.pilot&&settings.readiness.accepting&&
             <a className="shop-btn shop-btn-outline" href="/checkout?kit=natal-classico">Abrir checkout do piloto</a>}
           <p>{purchasePromise}.</p>
-          <p>Expresso nacional em até {deliveryMethods.express.days} dias corridos por R$ 15,00, grátis nos kits prontos de mais de R$ 85 até R$ 100.</p>
+          <p>Expresso nacional em até {deliveryMethods.express.days} dias corridos por R$ 15,00, grátis nos kits prontos de mais de R$ 85 até R$ 100. Em 20 e 21/12, grátis em todos os pedidos: envie pelo expresso.</p>
           {settings.readiness.manualTracking&&<p>Envio manual de rastreio pelo e-mail de atendimento.</p>}
         </section>
         <section className="shop-checkout-card"><h2>Disponibilidade por variante</h2>
@@ -336,7 +336,7 @@ export function CommercialAdmin({signedIn,preview}:{signedIn:boolean;preview:boo
             <h3>Dados de entrega</h3>
             {hasDeliveryAddress(detail.order.buyer)?<address>{detail.order.buyer.name}<br/>{detail.order.buyer.email}<br/>{detail.order.buyer.street}, {detail.order.buyer.number} {detail.order.buyer.complement}<br/>
               {detail.order.buyer.district} · {detail.order.buyer.city}/{detail.order.buyer.uf} · {detail.order.buyer.cep}</address>:
-              <p>O cliente informa o endereço após a confirmação do Pix.</p>}
+              <p>Pedido do fluxo antigo: o cliente informa o endereço após a confirmação do Pix.</p>}
             <ul className="shop-review-lines">{detail.order.items.map(item=><li key={item.sku}><span>{item.quantity} × {item.name} · {item.variant}{item.addon&&<small>Complemento</small>}</span><strong>{money(item.quantity*item.unitPrice)}</strong></li>)}</ul>
             {orderPricing(detail.order.items).discount>0&&<p className="holiday-discount">Desconto extra nos kits · − {money(orderPricing(detail.order.items).discount)}</p>}
             <form className="commerce-cep-row" key={detail.order.id+':'+detail.order.freight_cents} onSubmit={event=>{

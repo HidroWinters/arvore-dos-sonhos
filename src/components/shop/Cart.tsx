@@ -102,7 +102,7 @@ export function Cart({accepting,phase,eligibleHolidayKits}:{accepting:boolean;ph
           {discount>0&&<div className="holiday-discount"><span>Desconto extra nos kits</span><strong>− {money(discount)}</strong></div>}
           <div><span>Total</span><strong>{money(total)}</strong></div>
           {accepting&&excess===0&&<p><strong>{campaignTitle}</strong><br/>{campaignLimitLabel}</p>}
-          {!needsReview&&<DeliveryOffer phase={phase} total={total} freeExpress={freeExpress}/>}
+          {!needsReview&&<DeliveryOffer phase={phase} total={total}/>}
           {needsReview&&<p role="status">Revise os itens da sacola antes de continuar.</p>}
           {accepting&&!needsReview&&!excess&&<Link href="/checkout" prefetch={false} className="shop-btn">Revisar pedido <ArrowRight size={18}/></Link>}
           <Link href="/collections" className={accepting?'shop-text-link':'shop-btn shop-btn-outline'}>Continuar escolhendo</Link>

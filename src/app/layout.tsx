@@ -5,6 +5,7 @@ import {connection} from 'next/server';
 import {ShopProvider} from '@/components/shop/ShopState';
 import {Navigation} from '@/components/shop/Navigation';
 import {Brand} from '@/components/shop/Brand';
+import {Pixel} from '@/components/shop/Pixel';
 import {brand} from '@/lib/shop/brand';
 import {supportLinks} from '@/lib/shop/support';
 import {pilotOnly,saleMode} from '@/lib/shop/commercial';
@@ -12,6 +13,7 @@ import {storefront} from '@/lib/shop/commercial-http';
 import './globals.css';
 import './shop.css';
 import './commerce.css';
+import './kits.css';
 
 export const metadata:Metadata = {
   title:{default:`${brand.name} | ${brand.signature}`,template:`%s | ${brand.name}`},
@@ -47,6 +49,7 @@ export default async function Layout({children}:{children:React.ReactNode}) {
         </div>
       </footer>
     </ShopProvider>
+    {saleMode()==='live'&&<Pixel/>}
   </body></html>;
 }
 
