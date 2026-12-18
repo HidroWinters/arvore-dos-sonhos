@@ -1,3 +1,4 @@
+export const campaignName = 'Achadinhos de Natal';
 export const campaignTitle = 'Queima de Estoque de Natal';
 export const campaignRibbonLabel = 'Frete grátis para todo o Brasil';
 export const campaignLimitHeading = 'Você precisa reduzir o pedido para continuar';

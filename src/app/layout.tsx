@@ -6,7 +6,7 @@ import {ShopProvider} from '@/components/shop/ShopState';
 import {Navigation} from '@/components/shop/Navigation';
 import {Brand} from '@/components/shop/Brand';
 import {Pixel} from '@/components/shop/Pixel';
-import {metaPixelId} from '@/lib/shop/campaign';
+import {campaignName,metaPixelId} from '@/lib/shop/campaign';
 import {brand} from '@/lib/shop/brand';
 import {supportLinks} from '@/lib/shop/support';
 import {pilotOnly,saleMode} from '@/lib/shop/commercial';
@@ -15,6 +15,7 @@ import './globals.css';
 import './shop.css';
 import './commerce.css';
 import './kits.css';
+import './achadinhos.css';
 
 export const metadata:Metadata = {
   title:{default:`${brand.name} | ${brand.signature}`,template:`%s | ${brand.name}`},
@@ -33,7 +34,7 @@ export default async function Layout({children}:{children:React.ReactNode}) {
       <main id="main">{children}</main>
       <footer className="shop-footer">
         <div className="shop-wrap shop-footer-inner">
-          <div><Brand/><p>Frete grátis para todo o Brasil</p></div>
+          <div><Brand/><p>Frete grátis para todo o Brasil</p><p>{campaignName} é a campanha de Natal da {brand.name}.</p></div>
           <nav aria-labelledby="footer-shop"><h2 id="footer-shop">A loja</h2><ul>
             <li><Link href="/collections">Explorar a coleção</Link></li>
             <li><Link href="/arvores-prontas" prefetch={false}>Árvores prontas</Link></li>

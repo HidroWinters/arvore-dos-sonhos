@@ -6,13 +6,14 @@ import {availableHolidayKits} from '@/lib/shop/holiday-storefront';
 import {arrivalPromise,kitHasFreeExpress} from '@/lib/shop/delivery-window';
 import {pairsFor} from '@/lib/shop/promotions';
 import {money} from '@/lib/shop/catalog';
-import {readyTreeImage,readyTreePath,readyTrees,resolveReadyTree} from '@/lib/shop/ready-trees';
+import {campaignName} from '@/lib/shop/campaign';
+import {readyTreeContentsAlt,readyTreeImage,readyTreePath,readyTrees,resolveReadyTree} from '@/lib/shop/ready-trees';
 import {fitsHeight,kitPieces,readyTreeCards,readyTreeHeightLabel,readyTreeHeights,showcaseOrder} from '@/lib/shop/ready-tree-display';
 import {featuredKitReviews,reviewedProducts,reviewEntriesFor,reviewOrigin} from '@/lib/shop/selected-reviews';
 export const dynamic='force-dynamic';
 
 export const metadata = {
-  title:'Kits de árvore de Natal completos',
+  title:'Achadinhos de Natal: árvores completas',
   description:'Árvore, enfeites e luzes que já combinam, num kit só. Frete grátis para todo o Brasil.',
 };
 
@@ -29,9 +30,8 @@ export default async function ReadyTreesPage({searchParams}:{searchParams:Promis
     .filter(review=>review.photos.length>0&&review.rating===5));
   return <section className="shop-wrap shop-page kits-page">
     <div className="kits-header">
-      <h1>Árvore, enfeites e luzes num kit só</h1>
-      <p>Tudo já vem combinando, é só montar.{' '}
-        {prices.length>0&&<>De {money(Math.min(...prices))} a {money(Math.max(...prices))}, com <strong>frete grátis</strong>.</>}</p>
+      <h1><span>{campaignName}:</span> árvore completa{prices.length>0&&<> a partir de {money(Math.min(...prices))}</>}</h1>
+      <p>Árvore, enfeites e luzes no mesmo kit, já combinando. <strong>Frete grátis para todo o Brasil.</strong></p>
       {accepting&&<p className="kits-arrival">{arrivalPromise(now).full}.</p>}
     </div>
     <nav className="kits-filter" aria-label="Filtrar por altura">
@@ -45,8 +45,17 @@ export default async function ReadyTreesPage({searchParams}:{searchParams:Promis
       const pieces=available?kitPieces(resolveReadyTree(look)!.lines):[];
       return <li key={look.slug} className={lead?'kit-card kit-card-lead':'kit-card'}>
         <Link href={readyTreePath(look.slug)} prefetch={false}>
-          <img src={readyTreeImage(look.slug,lead?'detail':'card','decorated')} width={640} height={800} alt={look.alt}
-            loading={index>2?'lazy':undefined} fetchPriority={lead?'high':undefined} decoding="async"/>
+          <div className="kit-card-photos">
+            <figure className="kit-photo-box">
+              <img src={readyTreeImage(look.slug,'card')} width={640} height={640} alt={readyTreeContentsAlt(look)}
+                loading={index>2?'lazy':undefined} fetchPriority={lead?'high':undefined} decoding="async"/>
+              {lead&&<figcaption>Chega assim</figcaption>}
+            </figure>
+            {lead&&<figure className="kit-photo-room">
+              <img src={readyTreeImage(look.slug,'card','decorated')} width={640} height={800} alt={look.alt} fetchPriority="high" decoding="async"/>
+              <figcaption>Fica assim</figcaption>
+            </figure>}
+          </div>
           <div className="kit-card-copy">
             <h2>{look.name}</h2>
             <p>{height!==undefined&&<>{readyTreeHeightLabel(height)}{pieces.length>0&&', '}</>}{pieces.join(', ')}</p>
