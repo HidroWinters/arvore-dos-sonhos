@@ -8,7 +8,7 @@ import {pairsFor} from '@/lib/shop/promotions';
 import {money} from '@/lib/shop/catalog';
 import {campaignName} from '@/lib/shop/campaign';
 import {readyTreeContentsAlt,readyTreeImage,readyTreePath,readyTrees,resolveReadyTree} from '@/lib/shop/ready-trees';
-import {fitsHeight,kitPieces,readyTreeCards,readyTreeHeightLabel,readyTreeHeights,showcaseOrder} from '@/lib/shop/ready-tree-display';
+import {fitsHeight,kitPieces,leadKitSlug,readyTreeCards,readyTreeHeightLabel,readyTreeHeights,showcaseOrder} from '@/lib/shop/ready-tree-display';
 import {featuredKitReviews,reviewedProducts,reviewEntriesFor,reviewOrigin} from '@/lib/shop/selected-reviews';
 export const dynamic='force-dynamic';
 
@@ -40,7 +40,7 @@ export default async function ReadyTreesPage({searchParams}:{searchParams:Promis
         aria-current={heightRange?.id===id?'true':undefined}>{label}</Link>)}
     </nav>
     <ul className="kits-grid">{cards.map(({look,available,total,height},index)=>{
-      const lead=index===0&&!heightRange;
+      const lead=look.slug===leadKitSlug&&available&&!heightRange;
       const pair=available&&eligible?pairsFor(look,eligible).find(({second})=>second===look):undefined;
       const pieces=available?kitPieces(resolveReadyTree(look)!.lines):[];
       return <li key={look.slug} className={lead?'kit-card kit-card-lead':'kit-card'}>
@@ -48,11 +48,11 @@ export default async function ReadyTreesPage({searchParams}:{searchParams:Promis
           <div className="kit-card-photos">
             <figure className="kit-photo-box">
               <img src={readyTreeImage(look.slug,'card')} width={640} height={640} alt={readyTreeContentsAlt(look)}
-                loading={index>2?'lazy':undefined} fetchPriority={lead?'high':undefined} decoding="async"/>
+                loading={index>3?'lazy':undefined} fetchPriority={index<2?'high':undefined} decoding="async"/>
               {lead&&<figcaption>Chega assim</figcaption>}
             </figure>
             {lead&&<figure className="kit-photo-room">
-              <img src={readyTreeImage(look.slug,'card','decorated')} width={640} height={800} alt={look.alt} fetchPriority="high" decoding="async"/>
+              <img src={readyTreeImage(look.slug,'card','decorated')} width={640} height={800} alt={look.alt} loading="lazy" decoding="async"/>
               <figcaption>Fica assim</figcaption>
             </figure>}
           </div>

@@ -45,8 +45,12 @@ export function campaignReadyTreeCards(cards:readonly ReadyTreeCard[]) {
   });
 }
 
+// The six kits of the best performing ad, in the order the ad shows them.
+const adSlugs = ['natal-de-mesa','doce-natal','oficina-do-noel','noite-nevada','natal-classico','grande-natal-imperial'] as const;
+export const leadKitSlug = 'rosa-de-inverno';
+
 export function showcaseOrder(cards:readonly ReadyTreeCard[]) {
-  const first=campaignReadyTreeCards(cards);
+  const first=[...adSlugs,leadKitSlug].flatMap(slug=>cards.find(card=>card.available&&card.look.slug===slug)??[]);
   return [...first,...cards.filter(card=>!first.includes(card)).sort((a,b)=>a.total-b.total)];
 }
 

@@ -112,7 +112,7 @@ test('pairs cost what the store announces, fit one Pix and leave cheap or large 
 test('the showcase lists every kit once and starts with the campaign kit',()=>{
   const cards=readyTreeCards(null);
   const shown=showcaseOrder(cards).map(card=>card.look.slug);
-  assert.equal(shown[0],'rosa-de-inverno');
+  assert.deepEqual(shown.slice(0,7),['natal-de-mesa','doce-natal','oficina-do-noel','noite-nevada','natal-classico','grande-natal-imperial','rosa-de-inverno']);
   assert.equal(new Set(shown).size,cards.length);
   assert.equal(shown.length,cards.length);
 });
