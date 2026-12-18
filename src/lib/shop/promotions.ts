@@ -1,6 +1,7 @@
 import {composition,previousVariantPrices,salePrice,subtotal,variantBySku} from './catalog.ts';
-import {readyTreeGroupId,readyTrees,type ReadyTree} from './ready-trees.ts';
+import {readyTreeGroupId,readyTrees,resolveReadyTree,type ReadyTree} from './ready-trees.ts';
 import {kitHasFreeExpress,salesEnd} from './delivery-window.ts';
+import {campaignOrderLimit} from './campaign.ts';
 import type {Creation} from '../../components/builder/catalog.ts';
 import type {Line,OrderItem} from './commercial.ts';
 
@@ -12,6 +13,29 @@ export function readyKitDiscount(kit:ReadyTree,merchandiseCents:number) {
   const before=kit.packages.reduce((total,[sku,quantity])=>total+previousVariantPrices.get(sku)!*quantity,0);
   const previousKitPrice=before-(holidayKits.some(slug=>slug===kit.slug)?previousHolidayDiscount:0);
   return Math.max(0,merchandiseCents-salePrice(previousKitPrice));
+}
+
+// Two kits in one Pix: 15% off, rounded up to whole reais and capped at the gateway ceiling.
+// Pairs whose capped price would cost more than maxPairDiscount are not offered, and neither are the cheapest kits.
+const pairDiscount=.15, maxPairDiscount=.18, minPairKit=4000;
+const kitOffer=(kit:ReadyTree)=>{const offer=resolveReadyTree(kit);return offer&&{...offer,price:offer.total-readyKitDiscount(kit,offer.total)}};
+
+export function kitPair(first:ReadyTree,second:ReadyTree) {
+  const a=kitOffer(first),b=kitOffer(second);
+  if(!a||!b||Math.min(a.price,b.price)<minPairKit)return undefined;
+  const separate=a.price+b.price;
+  const price=Math.min(campaignOrderLimit,Math.ceil(separate*(1-pairDiscount)/100)*100);
+  if(price<separate*(1-maxPairDiscount))return undefined;
+  const lines=new Map<string,number>();
+  for(const {sku,quantity} of [...a.lines,...b.lines])lines.set(sku,(lines.get(sku)??0)+quantity);
+  return {first,second,price,savings:separate-price,discount:a.total+b.total-price,
+    name:first===second?'2 kits '+first.name:first.name+' + '+second.name,
+    lines:Array.from(lines,([sku,quantity])=>({sku,quantity}))};
+}
+
+export function pairsFor(kit:ReadyTree,available:readonly string[]) {
+  return readyTrees.filter(other=>available.includes(other.slug)).flatMap(other=>kitPair(kit,other)??[])
+    .sort((a,b)=>Number(b.second===kit)-Number(a.second===kit)||b.savings-a.savings);
 }
 
 function includesRecipe(available:Map<string,number>, recipe:readonly (readonly [string,number])[]) {
@@ -43,7 +67,7 @@ export function holidayOffers(lines:readonly Line[],kits:readonly unknown[],now=
 }
 
 export function hasFreeExpressKit(lines:readonly Line[],kits:readonly unknown[],now=Date.now()) {
-  return matchingReadyKits(lines,kits,now).some(({price})=>kitHasFreeExpress(price));
+  return matchingReadyKits(lines,kits,now).some(({price})=>kitHasFreeExpress(price,now));
 }
 
 export function holidayGroup(id:string|undefined,creation:Creation):string|undefined {

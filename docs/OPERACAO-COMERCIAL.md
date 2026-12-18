@@ -14,6 +14,28 @@ on conflict do nothing;
 
 Use a URL, a chave pública e a chave `service_role` do Supabase nas variáveis da Netlify. O painel abre em `/admin/pedidos`.
 
+## Atualizar o site que já está no ar
+
+Este é um projeto Next.js. Arrastar o ZIP ou a pasta para a tela da Netlify não funciona, porque o site precisa ser compilado. As variáveis já cadastradas na Netlify continuam valendo.
+
+1. Guarde uma cópia da pasta do código que está no ar.
+2. Baixe o ZIP, extraia em um caminho curto, como `C:\loja`, e abra o terminal na pasta do `package.json`.
+3. Com Node.js 24, rode um comando por vez:
+
+```powershell
+npm ci
+npx netlify-cli login
+npx netlify-cli link
+npx netlify-cli deploy --context deploy-preview
+npx netlify-cli deploy --prod --context production
+```
+
+Em `link`, escolha o site que já existe. O quarto comando gera um endereço de teste: confira as páginas antes de rodar o último. Nesse endereço o checkout pode aparecer fechado, porque as variáveis de produção não valem ali. Se o site estiver ligado ao GitHub na Netlify, basta juntar as mudanças na `main`.
+
+Se algo sair errado, abra **Deploys** na Netlify, escolha a publicação anterior e clique em **Publish deploy**.
+
+O pixel da Meta já está no código, em `metaPixelId`, em `src/lib/shop/campaign.ts`. Ele só funciona com `ARVORE_COMMERCE_MODE=live`.
+
 ## Netlify Free
 
 O plano gratuito da Netlify permite o piloto comercial e pausa o site se a cota mensal acabar. Acompanhe o consumo no painel da Netlify antes de iniciar campanhas. [Uso comercial](https://www.netlify.com/platform/) · [Cotas da Netlify](https://www.netlify.com/pricing/)
@@ -52,7 +74,7 @@ Em **Pedidos → Verificar pendências**, o painel consulta até dez tentativas 
 - Na prévia local, o **QR de teste · sem valor de pagamento** contém o mesmo texto `SIMULACAO-…` do campo **Pix copia e cola**. Use **Simular pagamento aprovado** para ensaiar a confirmação e abrir o rastreio. No ambiente comercial, o checkout exibe o QR fornecido pela TichuPay ou indica o Pix copia e cola quando o gateway retorna apenas o código.
 
 - Anúncios podem apontar diretamente para uma ficha, por exemplo `/arvores-prontas/natal-classico`. **Comprar agora** segue com aquele kit. **Adicionar à sacola** permite comprar junto com outros itens.
-- O cliente preenche o endereço manualmente. A loja cruza o prefixo do CEP com a UF para apontar divergências claras e mostra rua, número, complemento, bairro, cidade, UF e CEP na revisão. O padrão é grátis em até 5 dias corridos após a confirmação do Pix. O expresso leva até 3 dias corridos e é grátis nos kits prontos elegíveis.
+- O cliente informa o endereço antes de gerar o Pix. O CEP completa rua, bairro, cidade e estado pelo ViaCEP; se a consulta falhar, o preenchimento é manual. A oferta de dois kits fica em `pairPrices`, em `src/lib/shop/promotions.ts`, e respeita o limite de R$ 100 por Pix. A loja cruza o prefixo do CEP com a UF para apontar divergências claras e mostra rua, número, complemento, bairro, cidade, UF e CEP na revisão. O padrão é grátis em até 5 dias corridos após a confirmação do Pix. O expresso leva até 3 dias corridos e é grátis nos kits prontos elegíveis.
 - Uma falha temporária do Pix mantém a mesma tentativa disponível para recuperação. A loja libera outra cobrança após confirmar o vencimento ou cancelamento da anterior, ou após uma consulta autenticada sem cobrança localizada depois do prazo e do intervalo de segurança.
 - O aviso **Chega antes do Natal** vale para pagamentos confirmados até **19/12/2026 no padrão** ou **21/12/2026 no expresso**. As vendas continuam até **25/12/2026**. Todos os limites encerram às **23h59**, no horário de Brasília. O vencimento dos Pix é limitado para respeitar a data mostrada. Depois do encerramento, mantenha o domínio e os serviços ativos para a conciliação, os e-mails e o rastreio.
 - Abra o pedido pago no painel e registre cada volume com itens, transportadora, código e previsão atual. No fluxo manual, copie o link de acompanhamento e compartilhe pelo e-mail de atendimento. A página de rastreio exibe o prazo aceito na compra e a previsão atual de cada volume.

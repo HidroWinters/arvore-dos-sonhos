@@ -75,6 +75,11 @@ export function sellerInfo():Seller|null {
   return name&&document&&address&&email&&returns&&privacy?{name,document,address,email,returns,privacy}:null;
 }
 
+export function supportWhatsapp() {
+  const number=process.env.ARVORE_SUPPORT_WHATSAPP?.replace(/\D/g,'');
+  return number&&/^55\d{10,11}$/.test(number)?number:undefined;
+}
+
 export function checkoutConfigured(allowPilot=false) {
   if(saleMode()==='preview') return true;
   if(saleMode()!=='live') return false;

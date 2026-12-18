@@ -5,13 +5,13 @@ import {campaignLimitHeading,campaignLimitInstruction,campaignLimitLabel,campaig
 import {normalizeSaleLines} from './checkout';
 import {validCep} from './shipping';
 import {checkDeliveryAddress} from './delivery-address';
-import {brazilDate,deliveryAfterAddress,deliveryFee,deliveryWindow,pixSeconds,salesCalendar,salesEnd} from './delivery-window';
+import {brazilDate,deliveryAfterAddress,deliveryFee,deliveryPhase,deliveryWindow,pixSeconds,salesCalendar,salesEnd} from './delivery-window';
 import {rpc,rows,write} from './commercial-db';
 import {requireCheckout,sign,siteOrigin,ShopError} from './commercial-http';
 import {cleanQr,missingPixCanExpire,readTichuNotice,recoverTichuPix,tichuRequest,type TichuNotice,type TichuPayment} from './tichupay';
 import {automaticOrderMail,chargeSeconds,hasDeliveryAddress,isState,manualTracking,referenceFor,reviewSeconds,saleMode,salesClosedMessage,uuidPattern,volumeStates,type Attempt,type Buyer,type Order,type OrderEvent,type OrderItem,type Payment,type Review,type Tracking,type Volume} from './commercial';
 import {readyTrees,resolveReadyTree} from './ready-trees';
-import {hasFreeExpressKit,holidayOffers,orderPricing,suggestAddon} from './promotions';
+import {hasFreeExpressKit,holidayOffers,kitPair,orderPricing,suggestAddon} from './promotions';
 
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 export const trackingCode=(accessHash:string)=>sign('tracking:'+accessHash).slice(0,24);
@@ -77,6 +77,7 @@ async function draft(input:Record<string,unknown>, generation:number, order?:Ord
   const campaign=!order;
   let lines=input.lines;
   let kits:unknown[]=Array.isArray(input.promoKits)?input.promoKits:[];
+  let pair:{kit:string;treeSku:string;cents:number}|undefined;
   if(order) {
     lines=order.items;
   } else if(input.kit!==undefined) {
@@ -85,20 +86,30 @@ async function draft(input:Record<string,unknown>, generation:number, order?:Ord
     if(!offer) throw new ShopError('Este kit está indisponível.',404);
     lines=offer.lines;
     kits=[input.kit];
+    if(input.pair!==undefined) {
+      const second=readyTrees.find(item=>item.slug===input.pair);
+      const deal=second&&kitPair(kit!,second);
+      if(!deal) throw new ShopError('Esta oferta de dois kits não está disponível.',409);
+      lines=deal.lines;
+      kits=[];
+      pair={kit:kit!.slug,treeSku:kit!.packages[0][0],cents:deal.discount};
+    }
   }
   const base=await availableItems(lines);
   const items=order?.items??base;
-  const freeExpress=campaign&&hasFreeExpressKit(base,kits,+now);
+  // Only express still reaches Christmas in this phase, at no cost, so standard is not offered.
+  const onlyExpress=campaign&&deliveryPhase(+now)==='express';
+  const freeExpress=campaign&&(onlyExpress||hasFreeExpressKit(base,kits,+now));
   let addon=order?undefined:suggestAddon(base);
   if(addon&&(await rows<{sku:string}>('shop_paused',{eq:{sku:addon.sku},limit:1})).length)addon=undefined;
-  if(!order)for(const {kit,treeSku,cents} of holidayOffers(base,kits,+now)){
+  if(!order)for(const {kit,treeSku,cents} of pair?[pair]:holidayOffers(base,kits,+now)){
     const tree=items.find(item=>item.sku===treeSku)!;
     tree.promotion={kit:tree.promotion?.kit??kit,cents:(tree.promotion?.cents??0)+cents};
   }
   if(input.deliveryMethod!==undefined&&input.deliveryMethod!=='standard'&&input.deliveryMethod!=='express') {
     throw new ShopError('Escolha uma modalidade de entrega válida.',422);
   }
-  const method=order?order.delivery.method??'standard':input.deliveryMethod??(freeExpress?'express':'standard');
+  const method=order?order.delivery.method??'standard':onlyExpress?'express':input.deliveryMethod??(freeExpress?'express':'standard');
   const delivery=deliveryWindow(now,method,order?order.delivery.shippingCents??0:deliveryFee(method,freeExpress));
   const baseTotal=orderPricing(items).total;
   if(campaign&&baseTotal>campaignOrderLimit)throw orderLimitError(baseTotal);
@@ -121,7 +132,7 @@ async function draft(input:Record<string,unknown>, generation:number, order?:Ord
   if(!Number.isSafeInteger(total)||total<100) throw new ShopError('O total precisa ser de pelo menos R$ 1,00.');
   if(campaign&&total>campaignOrderLimit)throw orderLimitError(total,delivery.shippingCents>0);
   const deliveryOptions=order?[delivery]:[deliveryWindow(now,'standard'),deliveryWindow(now,'express',deliveryFee('express',freeExpress))]
-    .filter(option=>!campaign||merchandiseTotal+option.shippingCents<=campaignOrderLimit);
+    .filter(option=>!(onlyExpress&&option.method==='standard')&&(!campaign||merchandiseTotal+option.shippingCents<=campaignOrderLimit));
   const fingerprint=hash(JSON.stringify({buyer,items,delivery,total,generation}));
   const review:Review={items,subtotal,discount,total,delivery,deliveryOptions,token:makeToken(fingerprint),generation,addon,campaign};
   return {buyer,fingerprint,review};
@@ -214,6 +225,7 @@ async function paymentView(order:Order,payment:Attempt):Promise<Payment> {
   const needsDelivery=state==='paid'&&!hasDeliveryAddress(order.buyer);
   const delivery=needsDelivery&&order.paid_at?deliveryAfterAddress(order.delivery,order.paid_at,new Date()):order.delivery;
   return {reference:referenceFor(order.reference),state,total:order.total_cents,delivery,generation:payment.generation,
+    addressSaved:hasDeliveryAddress(order.buyer),
     ...(waitingDeadline?{expires:new Date(waitingDeadline).toISOString()}:{}),
     ...(state==='pending'&&expires?{expires:new Date(expires).toISOString()}:{}),
     ...(showPix?{pix,qr}:{}),
@@ -263,7 +275,7 @@ export async function checkout(input:Record<string,unknown>,allowPilot:boolean) 
     return {payment:await paymentView(fresh,(await attemptFor(fresh.id))!),message};
   }
   if(input.action!=='review'&&input.action!=='pay') throw new ShopError('Ação desconhecida.',400);
-  if(input.flow!=='delivery-after-pix')throw new ShopError('O checkout foi atualizado. Recarregue a página para continuar.',409);
+  if(input.flow!=='delivery-before-pix')throw new ShopError('O checkout foi atualizado. Recarregue a página para continuar.',409);
   const generation=Number(input.generation);
   if(!Number.isInteger(generation)||generation<1||generation>30) throw new ShopError('Tentativa inválida.',400);
   if(order&&attempt?.generation===generation) return {payment:await paymentView(order,attempt)};
@@ -273,9 +285,11 @@ export async function checkout(input:Record<string,unknown>,allowPilot:boolean) 
   const {buyer,fingerprint,review}=await draft(input,generation,order);
   if(order&&review.total!==order.total_cents) throw new ShopError('O preço mudou. Volte à sacola para iniciar outra compra.',409);
   if(input.action==='review') return {review};
+  // Renewed charges keep the buyer saved in the order; new orders need the address before any Pix exists.
+  const recipient=order?buyer:address(input.buyer);
   if(!acceptsToken(input.token,fingerprint)) return {review,changed:true};
   const result=await rpc<{order:Order;payment:Attempt;error?:string}>('shop_begin',{
-    p_access:access,p_track:hash(trackingCode(access)),p_buyer:buyer,p_items:review.items,p_total:review.total,
+    p_access:access,p_track:hash(trackingCode(access)),p_buyer:recipient,p_items:review.items,p_total:review.total,
     p_delivery:review.delivery,p_quote:fingerprint,p_generation:generation,
     ...(manualTracking()?{p_email_automatic:false}:{}),
   });

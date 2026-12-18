@@ -64,23 +64,20 @@ export function ReadyTreePurchase({slug,creation,accepting,canAdd,total,children
   return <div className="ready-purchase">
     {accepting&&<>
       <Link className="shop-btn" ref={buy} href={'/checkout?kit='+encodeURIComponent(slug)} prefetch={false}>
-        Comprar agora <ArrowRight size={18} aria-hidden="true"/>
+        Quero este kit <ArrowRight size={18} aria-hidden="true"/>
       </Link>
       {!buyVisible&&<div className="tree-mobile-buy ready-mobile-buy">
         <div><small>{kitHasFreeExpress(total)?'Frete expresso grátis':'Com frete grátis'}</small><strong>{money(total)}</strong></div>
-        <Link className="shop-btn" aria-label="Comprar agora pelo Pix" href={'/checkout?kit='+encodeURIComponent(slug)} prefetch={false}>Comprar agora <ArrowRight size={16} aria-hidden="true"/></Link>
+        <Link className="shop-btn"  href={'/checkout?kit='+encodeURIComponent(slug)} prefetch={false}>Quero este kit <ArrowRight size={16} aria-hidden="true"/></Link>
       </div>}
     </>}
     {children}
     {canAdd&&(
-      added?<Link className={accepting?'shop-btn shop-btn-outline':'shop-btn'} href="/cart">Ver composição na sacola <Bag size={18} aria-hidden="true"/></Link>
-        :<button className={accepting?'shop-btn shop-btn-outline':'shop-btn'} type="button" onClick={add} disabled={!ready}>
+      added?<Link className={accepting?'shop-text-link':'shop-btn'} href="/cart">Ver composição na sacola <Bag size={18} aria-hidden="true"/></Link>
+        :<button className={accepting?'shop-quiet':'shop-btn'} type="button" onClick={add} disabled={!ready}>
           Adicionar à sacola <Bag size={18} aria-hidden="true"/>
         </button>
     )}
-    <Link className="shop-text-link" href={'/builder?look='+slug} prefetch={false}>
-      Personalizar em 3D <ArrowRight size={18} aria-hidden="true"/>
-    </Link>
     <p className="shop-message" role="status" hidden={!message}>{message}</p>
   </div>;
 }
@@ -88,11 +85,11 @@ export function ReadyTreePurchase({slug,creation,accepting,canAdd,total,children
 export function ReadyTreeGallery({slug,alt}:{slug:string;alt:string}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [enlarged,setEnlarged] = useState(false);
-  const [view,setView] = useState<ReadyTreeView>('contents');
+  const [view,setView] = useState<ReadyTreeView>('decorated');
   const look = readyTrees.find(kit=>kit.slug===slug)!;
   const description = view==='contents'?readyTreeContentsAlt(look):alt;
-  const label = view==='contents'?'Itens do kit':'Árvore decorada';
-  const views = [{id:'contents',name:'Itens do kit'},{id:'decorated',name:'Árvore decorada'}] as const;
+  const label = view==='contents'?'O que vem no kit':'Árvore montada';
+  const views = [{id:'decorated',name:'Árvore montada'},{id:'contents',name:'O que vem no kit'}] as const;
   return <div className="ready-gallery">
     <button className="ready-cover" type="button" aria-label={'Ampliar '+label.toLowerCase()} onClick={()=>{
       setEnlarged(true);
@@ -107,7 +104,7 @@ export function ReadyTreeGallery({slug,alt}:{slug:string;alt:string}) {
         <span>{option.name}</span>
       </button>)}
     </div>
-    <p className="shop-photo-label">{view==='contents'?'Imagem ilustrativa dos itens incluídos':'Imagem ilustrativa da composição decorada'}</p>
+    <p className="shop-photo-label">Imagem ilustrativa. Você recebe as peças e quantidades da lista "Tudo o que vem no kit".</p>
     <dialog className="shop-dialog" aria-label={'Imagem ampliada · '+label} ref={dialog} onClose={()=>setEnlarged(false)}
       onClick={event=>{if(event.target===event.currentTarget)event.currentTarget.close()}}>
       <div>

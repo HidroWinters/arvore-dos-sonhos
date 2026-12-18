@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {ArrowRight} from '@phosphor-icons/react/dist/ssr';
 import {money} from '@/lib/shop/catalog';
-import {readyTreeContentsAlt,readyTreeImage,readyTreePath,readyTrees} from '@/lib/shop/ready-trees';
+import {readyTreeImage,readyTreePath,readyTrees} from '@/lib/shop/ready-trees';
 import {availableHolidayKits} from '@/lib/shop/holiday-storefront';
 import {storefront} from '@/lib/shop/commercial-http';
 import {drawSuggestions} from '@/lib/shop/suggestions';
@@ -43,7 +43,7 @@ export function ReadyTreeGrid({cards,mode,phase}:{cards:readonly ReadyTreeCard[]
       return <article className="ready-card" key={look.slug}>
         <Link className="ready-card-link" href={readyTreePath(look.slug)} prefetch={false}>
           <div className="ready-card-image">
-            <img src={readyTreeImage(look.slug,'card')} width={640} height={640} alt={readyTreeContentsAlt(look)}
+            <img src={readyTreeImage(look.slug,'card','decorated')} width={640} height={800} alt={look.alt}
               loading={featured||suggestions||index>=(campaign?1:3)?'lazy':undefined}
               fetchPriority={campaign&&index===0?'high':undefined} decoding="async"/>
           </div>
@@ -71,7 +71,7 @@ export function ReadyTreeGrid({cards,mode,phase}:{cards:readonly ReadyTreeCard[]
             {campaign&&<span className="ready-highlight-action">Ver kit <ArrowRight size={16} aria-hidden="true"/></span>}
             {available&&phase!=='off'&&(campaign
               ?compact&&<small className="commerce-campaign-tag">Para espaços pequenos</small>
-              :<DeliveryCampaignTag phase={phase} total={total} freeExpress={freeExpress}/>)}
+              :<DeliveryCampaignTag phase={phase} total={total}/>)}
           </div>
         </Link>
       </article>;

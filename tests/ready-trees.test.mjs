@@ -5,7 +5,10 @@ import {builderVariants,selectVariant,variantBySku} from '../src/lib/shop/catalo
 import {rankBuilderVariants} from '../src/components/builder/recommendations.ts';
 import {hasFreeExpressKit,holidayGroup,holidayOffers,orderPricing,readyKitDiscount,suggestAddon} from '../src/lib/shop/promotions.ts';
 import {deliveryFee,kitHasFreeExpress,salesEnd} from '../src/lib/shop/delivery-window.ts';
-import {campaignReadyTreeCards,readyTreeCards} from '../src/lib/shop/ready-tree-display.ts';
+import {kitPair,pairsFor} from '../src/lib/shop/promotions.ts';
+import {arrivalPromise} from '../src/lib/shop/delivery-window.ts';
+import {campaignOrderLimit} from '../src/lib/shop/campaign.ts';
+import {campaignReadyTreeCards,kitPieces,readyTreeCards,showcaseOrder} from '../src/lib/shop/ready-tree-display.ts';
 
 test('campaign highlights preserve the chosen order and replace paused kits by price in the same height range',()=>{
   const cards=readyTreeCards(null);
@@ -72,12 +75,12 @@ test('the JOTH leads with the two entry kits without dropping expensive or searc
 
 test('free express applies to complete eligible kits over R$85 within the R$100 cap',()=>{
   const now=salesEnd-1;
-  assert.equal(kitHasFreeExpress(8500),false);
-  assert.equal(kitHasFreeExpress(8501),true);
-  assert.equal(kitHasFreeExpress(10000),true);
-  assert.equal(kitHasFreeExpress(10001),false);
-  assert.equal(deliveryFee('express'),1500);
-  assert.equal(deliveryFee('express',true),0);
+  assert.equal(kitHasFreeExpress(8500,now),false);
+  assert.equal(kitHasFreeExpress(8501,now),true);
+  assert.equal(kitHasFreeExpress(10000,now),true);
+  assert.equal(kitHasFreeExpress(10001,now),false);
+  assert.equal(deliveryFee('express',false,now),1500);
+  assert.equal(deliveryFee('express',true,now),0);
 
   const eligible=readyTrees.filter(kit=>hasFreeExpressKit(resolveReadyTree(kit).lines,[kit.slug],now));
   assert.deepEqual(eligible.map(kit=>kit.slug),['bosque-esmeralda','inverno-prateado','grande-natal-imperial','noite-azul-esguia']);
@@ -86,4 +89,47 @@ test('free express applies to complete eligible kits over R$85 within the R$100 
   assert.equal(hasFreeExpressKit(lines,[],now),false);
   assert.equal(hasFreeExpressKit(lines.slice(1),[imperial.slug],now),false);
   assert.equal(hasFreeExpressKit(lines,[imperial.slug],salesEnd),false);
+});
+
+test('pairs cost what the store announces, fit one Pix and leave cheap or large kits out',()=>{
+  const kit=slug=>readyTrees.find(look=>look.slug===slug);
+  const price=(a,b)=>kitPair(kit(a),kit(b))?.price;
+  assert.equal(price('rosa-de-inverno','rosa-de-inverno'),10000);
+  assert.equal(price('natal-classico','natal-classico'),8000);
+  assert.equal(price('rosa-de-inverno','natal-classico'),9200);
+  assert.equal(price('rosa-de-inverno','natal-de-mesa'),undefined);
+  assert.equal(price('grande-natal-imperial','rosa-de-inverno'),undefined);
+  const all=readyTrees.map(look=>look.slug);
+  for(const look of readyTrees)for(const pair of pairsFor(look,all)) {
+    assert.ok(pair.price<=campaignOrderLimit);
+    const merchandise=pair.lines.reduce((sum,{sku,quantity})=>sum+quantity*variantBySku.get(sku).variant.price,0);
+    assert.equal(merchandise-pair.discount,pair.price);
+    assert.ok(pair.savings/(pair.savings+pair.price)<=.18);
+  }
+  assert.equal(pairsFor(kit('rosa-de-inverno'),['natal-classico']).length,1);
+});
+
+test('the showcase lists every kit once and starts with the campaign kit',()=>{
+  const cards=readyTreeCards(null);
+  const shown=showcaseOrder(cards).map(card=>card.look.slug);
+  assert.deepEqual(shown.slice(0,7),['natal-de-mesa','doce-natal','oficina-do-noel','noite-nevada','natal-classico','grande-natal-imperial','rosa-de-inverno']);
+  assert.equal(new Set(shown).size,cards.length);
+  assert.equal(shown.length,cards.length);
+});
+
+test('kit pieces count what is delivered',()=>{
+  const look=readyTrees.find(kit=>kit.slug==='rosa-de-inverno');
+  assert.deepEqual(kitPieces(resolveReadyTree(look).lines),['18 bolas','1 enfeite','luzes']);
+});
+
+test('free shipping reaches Christmas through December 21 by upgrading to express',()=>{
+  const at=value=>new Date(value+'-03:00');
+  const full=value=>arrivalPromise(at(value)).full;
+  assert.match(full('2026-12-18T10:00:00'),/23\/12, antes do Natal/);
+  assert.match(full('2026-12-19T23:59:00'),/24\/12, antes do Natal/);
+  assert.match(full('2026-12-20T00:01:00'),/23\/12, antes do Natal/);
+  assert.match(full('2026-12-21T23:59:00'),/24\/12, antes do Natal/);
+  assert.equal(full('2026-12-22T00:01:00'),'Pague hoje e receba até 27/12');
+  const fee=value=>deliveryFee('express',false,+at(value));
+  assert.deepEqual(['2026-12-19T23:59:59','2026-12-20T00:00:00','2026-12-21T23:59:59','2026-12-22T00:00:00'].map(fee),[1500,0,0,1500]);
 });

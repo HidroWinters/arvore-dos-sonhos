@@ -1,0 +1,63 @@
+/* Same look as the "Achadinhos de Natal" ads, on every step from the ad click to the Pix. */
+body:has(.kits-page, .ready-detail, .shop-checkout) {
+  --paper: #f6ece1;
+  --milk: #fff;
+  --pine: #0f3b2c;
+  --wine: #c3122f;
+  --soft-gold: #f3d58a;
+  --ink: #16140f;
+  --muted: #5d554a;
+  --sand: #efe0cf;
+  --hairline: #e6d6c3;
+  --line: #e6d6c3;
+  --sans: 'Inter Variable', Arial, sans-serif;
+  --display: var(--sans);
+}
+.campaign-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: var(--pine); line-height: 1; text-decoration: none; }
+.campaign-brand svg { flex: none; width: 18px; color: #b8892f; }
+.campaign-brand strong { display: block; font: italic 800 clamp(21px, 2vw, 27px)/1.1 'Playfair Display', Georgia, serif; white-space: nowrap; }
+.campaign-brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.shop-nav:has(.campaign-brand) { grid-template-columns: minmax(0, 1fr) auto; }
+
+body:has(.kits-page, .ready-detail, .shop-checkout) {
+  & .shop-header { background: var(--paper); border: 0; }
+  & .delivery-ribbon strong { font-weight: 900; }
+  & .shop-page :is(h1, h2, h3) { color: var(--ink); font-weight: 900; letter-spacing: -.035em; }
+  & .shop-page h1 { font-size: clamp(31px, 4.4vw, 60px); line-height: 1.04; }
+  & .shop-btn { border-radius: 12px; border-color: var(--wine); background: var(--wine); color: #fff; font-weight: 800; }
+  & .shop-btn:hover:not(:disabled) { border-color: #a30d26; background: #a30d26; }
+  & .shop-footer { background: var(--pine); border-top-color: var(--soft-gold); }
+}
+
+.kits-page .kits-header h1 span { color: var(--wine); }
+.kits-header { max-width: 900px; }
+.kits-filter a { border-radius: 999px; background: #fff; }
+.kit-card > a { overflow: hidden; border-radius: 18px; background: #fff; color: var(--ink); }
+.kit-card figure { margin: 0; }
+.kit-card-photos img { aspect-ratio: 1; background: #f3e7da; }
+.kits-page .kit-card h2 { font-size: clamp(16px, 1.4vw, 20px); line-height: 1.15; }
+.kit-card p { color: var(--muted); }
+.kit-card-price { margin-top: 0; font-size: clamp(23px, 1.9vw, 28px); font-weight: 900; letter-spacing: -.03em; }
+.kit-card .shop-btn { margin-top: auto; }
+.kit-card-pair { border-radius: 8px; background: var(--pine); font-size: 13px; }
+
+.kits-grid .kit-card-lead { grid-row: auto; }
+.kit-card-lead .kit-card-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: #fff; }
+.kit-card-lead figure { position: relative; overflow: hidden; border-radius: 12px; background: #f3e7da; }
+.kit-card-lead .kit-card-photos img { aspect-ratio: 4/5; }
+.kit-card-lead .kit-photo-box img { object-fit: contain; object-position: bottom; }
+.kit-card-lead figcaption { position: absolute; top: 8px; left: 8px; padding: 5px 11px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 800; }
+.kit-card-lead .kit-photo-room figcaption { background: var(--wine); color: #fff; }
+.kits-page .kit-card-lead h2 { font-size: clamp(24px, 2.4vw, 34px); }
+.kit-card-lead .kit-card-price, .ready-detail .ready-price strong {
+  margin: 4px 0; padding: 8px 14px; border-radius: 12px; background: var(--wine); color: #fff;
+  font-size: clamp(28px, 2.6vw, 38px); font-weight: 900; letter-spacing: -.03em; line-height: 1; transform: rotate(-2deg);
+}
+.ready-detail .ready-price strong { display: block; width: fit-content; justify-self: start; }
+.ready-detail .ready-cover, .ready-detail .ready-cover img, .kit-assurances, .kit-pairs, .kit-pairs a, .kits-answers details { border-radius: 14px; }
+.ready-detail .ready-cover { overflow: hidden; }
+.kit-assurances { background: #fff; }
+.kit-pairs { background: var(--pine); }
+.kit-pairs a { overflow: hidden; }
+body .shop-page.ready-detail .kit-pairs h2 { color: var(--soft-gold); }
+.shop-checkout-card { border-radius: 18px; }

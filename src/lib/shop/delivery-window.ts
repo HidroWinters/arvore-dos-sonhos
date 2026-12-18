@@ -20,20 +20,22 @@ const lastChristmasPayment=(method:DeliveryMethod)=>dayAfter(christmasDeliveryDa
 export const christmasCutoff=midnightAfter(lastChristmasPayment('standard'));
 export const expressChristmasCutoff=midnightAfter(lastChristmasPayment('express'));
 
-export function kitHasFreeExpress(price:number) {
-  return price<=campaignOrderLimit&&price+deliveryMethods.express.shippingCents>campaignOrderLimit;
+// Once the standard service can no longer arrive before Christmas, the express service takes its place at no cost.
+const expressIsFree=(now:number)=>deliveryPhase(now)==='express';
+
+export function kitHasFreeExpress(price:number,now=Date.now()) {
+  return price<=campaignOrderLimit&&(price+deliveryMethods.express.shippingCents>campaignOrderLimit||expressIsFree(now));
 }
 
-export function deliveryFee(method:DeliveryMethod,freeExpress=false) {
-  return method==='express'&&freeExpress?0:deliveryMethods[method].shippingCents;
+export function deliveryFee(method:DeliveryMethod,freeExpress=false,now=Date.now()) {
+  return method==='express'&&(freeExpress||expressIsFree(now))?0:deliveryMethods[method].shippingCents;
 }
 
 export const christmasPaymentCutoffDate=(method:DeliveryMethod)=>lastChristmasPayment(method).slice(5).split('-').reverse().join('/');
 export const christmasPaymentCutoffLabel=(method:DeliveryMethod)=>`${christmasPaymentCutoffDate(method)} às 23h59 (Brasília)`;
 
-export function christmasShippingCondition(method:DeliveryMethod,shippingCents:number=deliveryFee(method)) {
-  const offer=method==='standard'?'Frete grátis':shippingCents===0?'Expresso grátis':'Expresso de R$ 15,00';
-  return `${offer} para Pix confirmado até ${christmasPaymentCutoffLabel(method)}.`;
+export function christmasShippingCondition(freeExpress=false) {
+  return `${freeExpress?'Expresso grátis':'Frete grátis'} para Pix confirmado até ${christmasPaymentCutoffLabel('express')}.`;
 }
 
 export function salesCalendar(now=new Date()) {
@@ -51,6 +53,13 @@ export function deliveryWindow(now:Date,method:DeliveryMethod='standard',shippin
   const by=dayAfter(confirmedBy,deliveryMethods[method].days);
   const paymentBy=new Date(Math.min(midnightAfter(confirmedBy),salesEnd)).toISOString();
   return {from:by,by,christmas:by<=christmasDeliveryDate,paymentBy,method,shippingCents};
+}
+
+const shortDate=(date:string)=>date.slice(5).split('-').reverse().join('/');
+
+export function arrivalPromise(now:Date,freeExpress=false):{short:string;full:string} {
+  const {by,christmas}=deliveryWindow(now,freeExpress||expressIsFree(+now)?'express':'standard');
+  return {short:'Chega até '+shortDate(by),full:`Pague hoje e receba até ${shortDate(by)}${christmas?', antes do Natal':''}`};
 }
 
 export function deliveryAfterAddress(quoted:Window,paidAt:string,savedAt:Date):Window {

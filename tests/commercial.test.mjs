@@ -67,7 +67,7 @@ test('Christmas claim and Pix validity follow the Brasília calendar through bot
   assert.equal(salesCalendar(closed).closed,true);
   assert.equal(pixSeconds(lastSale.toISOString(),undefined,closed),0);
   assert.equal(deliveryWindow(new Date('2026-12-11T16:00:00Z')).by,'2026-12-16');
-  assert.match(christmasShippingCondition('standard'),/19\/12 às 23h59/);
+  assert.match(christmasShippingCondition(),/Frete grátis.*21\/12 às 23h59/);
 });
 
 test('nationwide express charges R$15 once and extends the Christmas cutoff by two days',()=>{
@@ -90,7 +90,7 @@ test('nationwide express charges R$15 once and extends the Christmas cutoff by t
   assert.equal(deliveryWindow(next,'express').christmas,false);
   assert.equal(pixSeconds(last.toISOString(),deliveryWindow(last,'express').paymentBy,next),0);
   assert.equal(deliveryPhase(Date.parse('2026-12-26T03:00:00Z')),'off');
-  assert.match(christmasShippingCondition('express',0),/Expresso grátis.*21\/12 às 23h59/);
+  assert.match(christmasShippingCondition(true),/Expresso grátis.*21\/12 às 23h59/);
 });
 
 test('a paid order preserves its date on the same Brasília day and updates only delivery after midnight',()=>{

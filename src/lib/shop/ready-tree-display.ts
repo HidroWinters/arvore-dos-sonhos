@@ -1,5 +1,6 @@
 import {variantBySku} from './catalog.ts';
 import {readyTrees,resolveReadyTree,type ReadyTree} from './ready-trees.ts';
+import type {Line} from './commercial.ts';
 import {readyKitDiscount} from './promotions.ts';
 
 export const readyTreeHeights = [
@@ -42,6 +43,30 @@ export function campaignReadyTreeCards(cards:readonly ReadyTreeCard[]) {
     used.add(substitute.look.slug);
     return [substitute];
   });
+}
+
+// The six kits of the best performing ad, in the order the ad shows them.
+const adSlugs = ['natal-de-mesa','doce-natal','oficina-do-noel','noite-nevada','natal-classico','grande-natal-imperial'] as const;
+export const leadKitSlug = 'rosa-de-inverno';
+
+export function showcaseOrder(cards:readonly ReadyTreeCard[]) {
+  const first=[...adSlugs,leadKitSlug].flatMap(slug=>cards.find(card=>card.available&&card.look.slug===slug)??[]);
+  return [...first,...cards.filter(card=>!first.includes(card)).sort((a,b)=>a.total-b.total)];
+}
+
+export function kitPieces(lines:readonly Line[]) {
+  let balls=0,ornaments=0,cords=0;
+  for(const {sku,quantity} of lines) {
+    const {product,variant}=variantBySku.get(sku)!;
+    if(product.category==='baubles')balls+=quantity*variant.units;
+    if(product.category==='figures'||product.category==='stars')ornaments+=quantity*variant.units;
+    if(product.category==='lights')cords+=quantity;
+  }
+  return [
+    balls>0&&(balls===1?'1 bola':balls+' bolas'),
+    ornaments>0&&(ornaments===1?'1 enfeite':ornaments+' enfeites'),
+    cords>0&&(cords===1?'luzes':cords+' cordões de luz'),
+  ].filter((part):part is string=>Boolean(part));
 }
 
 export function readyTreeHeightLabel(height:number) {
